@@ -2,23 +2,22 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:password_manager/src/domain/services/local_database/db_abstract.dart';
 
 class HiveLocalDatabase<T> implements ILocalDataBase<T> {
-  @override
-  final String locationName;
-
-  HiveLocalDatabase({required this.locationName});
-  Future<Box> get _box async => await Hive.openBox(locationName);
+  Future<Box<dynamic>> _openBox({required String name}) => Hive.openBox(name);
 
   @override
-  Future<void> create({required String key, required value}) async {
-    // For hive C operation name isn't really needed
-    var box = await _box;
+  Future<void> create({
+    required String key,
+    required value,
+    required String boxName,
+  }) async {
+    var box = await _openBox(name: boxName);
     await box.add(value);
   }
 
   @override
-  Future<void> delete({required String key}) async {
+  Future<void> delete({required String key, required String boxName}) async {
     // D operation: try to delete via index, then via key
-    var box = await _box;
+    var box = await _openBox(name: boxName);
     try {
       await box.deleteAt(int.parse(key));
     } catch (e) {
@@ -27,8 +26,8 @@ class HiveLocalDatabase<T> implements ILocalDataBase<T> {
   }
 
   @override
-  Future<T?> read({required String key}) async {
-    var box = await _box;
+  Future<T?> read({required String key, required String boxName}) async {
+    var box = await _openBox(name: boxName);;
     T? value;
     try {
       value = box.getAt(int.parse(key));
@@ -39,8 +38,12 @@ class HiveLocalDatabase<T> implements ILocalDataBase<T> {
   }
 
   @override
-  Future<void> update({required String key, required value}) async {
-    var box = await _box;
+  Future<void> update({
+    required String key,
+    required value,
+    required String boxName,
+  }) async {
+    var box = await _openBox(name: boxName);;
     await box.put(key, value);
   }
 
@@ -48,6 +51,7 @@ class HiveLocalDatabase<T> implements ILocalDataBase<T> {
   Future<T?> getFromOtherPlace({
     required String placeName,
     required String elementKey,
+    required String boxName,
   }) async {
     var box = await Hive.openBox(placeName);
     T? value;
@@ -61,8 +65,8 @@ class HiveLocalDatabase<T> implements ILocalDataBase<T> {
   }
 
   @override
-  Future<List<T>> readAll() async {
-    final box = await _box;
+  Future<List<T>> readAll({required String boxName}) async {
+    final box = await _openBox(name: boxName);;
     return box.values.cast<T>().toList();
   }
 }

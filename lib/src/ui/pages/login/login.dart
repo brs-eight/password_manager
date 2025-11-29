@@ -99,7 +99,9 @@ class LoginPage extends StatelessWidget {
                   ),
                 ),
                 MyTextButton(
-                  onTap: () {},
+                  onTap: () {
+                    
+                  },
                   buttonTextWidget: const Text('forgot password?'),
                 ),
               ],

@@ -1,16 +1,16 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:password_manager/src/config/routing/router.dart';
 import 'package:password_manager/src/constants/constants.dart';
+import 'package:password_manager/src/data/models/password_model.dart';
+import 'package:password_manager/src/data/models/profile_model.dart';
 import 'package:password_manager/src/data/repository/local_db.dart';
 import 'package:password_manager/src/data/repository/password_repository.dart';
+import 'package:password_manager/src/data/repository/profile_repository.dart';
 import 'package:password_manager/src/domain/services/local_database/db_abstract.dart';
-import 'package:password_manager/src/domain/services/cryptor/cryptor_service.dart';
-import 'package:password_manager/src/domain/services/cryptor/decrytor.dart';
-import 'package:password_manager/src/domain/services/cryptor/encryptor.dart';
 import 'package:talker_bloc_logger/talker_bloc_logger_observer.dart';
 import 'package:talker_bloc_logger/talker_bloc_logger_settings.dart';
 import 'package:talker_dio_logger/talker_dio_logger_interceptor.dart';
@@ -27,58 +27,66 @@ class ServiceLocator {
 
   /// Setup all the services via GetIt
   Future<void> setupServices() async {
-    // Logic level
-    _setupLogger();
-    _setupNetwork();
-    // UI level
-    _setupRouting();
-    // Cryptography setup
-    _setupCryptography();
     // LocalDatabase setup
     await _setupLocalDatabase();
 
+    _setupLogger();
+    _setupNetwork();
+
+    // UI level
+    _setupRouting();
+
+    _setupPasswordRepository();
+    _setupProfileRepository();
+
     await getIt.allReady();
+  }
+
+  void _setupPasswordRepository() {
+    /// Setup all the password repository related things
+    if (!getIt.isRegistered<ILocalDataBase>()) {
+      Future.delayed(
+        Duration(seconds: 1),
+      ).whenComplete(() => _setupPasswordRepository());
+    }
+    try {
+      final PasswordRepository passwordRepo = PasswordRepository(
+        localDb: getIt.get<ILocalDataBase<Object>>(),
+      );
+      getIt.registerSingleton<PasswordRepository>(passwordRepo);
+    } catch (e) {
+      //TODO unfallable localdb
+    }
+  }
+
+  void _setupProfileRepository() {
+    if (!getIt.isRegistered<ILocalDataBase>()) {
+      Future.delayed(
+        Duration(seconds: 1),
+      ).whenComplete(() => _setupProfileRepository());
+    }
+
+    /// Setup all the password repository related things
+    try {
+      final ProfileRepository profileRepo = ProfileRepository(
+        localDataBase: getIt.get<ILocalDataBase<Object>>(),
+      );
+      getIt.registerSingleton<ProfileRepository>(profileRepo);
+    } catch (e) {
+      //TODO unfallable localdb
+    }
   }
 
   Future<void> _setupLocalDatabase() async {
     /// Setup all the local database related things
     /// We using Hive as service, but have interface for LD
     try {
-      final ILocalDataBase<Object> localDataBase = HiveLocalDatabase(
-        locationName: localDatabaseName,
-      );
+      
+
+      final ILocalDataBase<Object> localDataBase = HiveLocalDatabase();
       getIt.registerSingleton<ILocalDataBase<Object>>(localDataBase);
-      // Register password repository which uses local DB and cryptor
-      if (getIt.isRegistered<CryptorService>()) {
-        getIt.registerSingleton<PasswordRepository>(
-          PasswordRepository(
-            localDb: localDataBase,
-            cryptor: getIt.get<CryptorService>(),
-          ),
-        );
-      }
     } catch (e) {
       //TODO unfallable localdb
-    }
-  }
-
-  /// Setup all the Cryptography services
-  /// Encryptor, decryptor
-  void _setupCryptography() {
-    try {
-      // Load dotenv important keys
-      final String key = dotenv.get(EnvVarNames.ENCRYPTORKEY.name);
-      final int vectorValue = dotenv.getInt(EnvVarNames.IVLENGTH.name);
-
-      final Encryptor encryptor = Encryptor(key: key, vectorValue: vectorValue);
-
-      final Decryptor decryptor = Decryptor(key: key, vectorValue: vectorValue);
-
-      getIt.registerSingleton<CryptorService>(
-        CryptorService(encryptor: encryptor, decryptor: decryptor),
-      );
-    } catch (e) {
-      //TODO make unfallable
     }
   }
 
